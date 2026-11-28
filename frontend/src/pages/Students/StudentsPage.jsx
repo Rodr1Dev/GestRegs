@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { useStudents } from '../../hooks/useStudents';
+import { STUDENT_OPERATIONS } from '../../reducers/studentReducer';
 import { StudentForm } from '../../components/students/StudentForm';
 import { StudentList } from '../../components/students/StudentList';
 import { StudentSearch } from '../../components/students/StudentSearch';
@@ -10,17 +11,29 @@ import { Toast } from '../../components/feedback/Toast';
 import { useToast } from '../../hooks/useToast';
 
 export function StudentsPage() {
-  const { students, loading, error, reload, addStudent, editStudent, removeStudent } =
-    useStudents();
+  const {
+    students,
+    operation,
+    listError,
+    reload,
+    readStudent,
+    addStudent,
+    editStudent,
+    removeStudent,
+  } = useStudents();
+  const loading = operation === STUDENT_OPERATIONS.LIST;
+  const reading = operation === STUDENT_OPERATIONS.READ;
+  const submitting =
+    operation === STUDENT_OPERATIONS.ADD || operation === STUDENT_OPERATIONS.UPDATE;
+  const deleting = operation === STUDENT_OPERATIONS.DELETE;
+  const busy = operation !== null;
 
   // Client-only UI state lifted to the common ancestor shared by search, counter, form and list
   const [searchTerm, setSearchTerm] = useState('');
   const [editingStudent, setEditingStudent] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [serverFieldErrors, setServerFieldErrors] = useState(null);
   const [studentToDelete, setStudentToDelete] = useState(null);
-  const [deleting, setDeleting] = useState(false);
 
   const { toasts, showToast, dismissToast } = useToast();
 
@@ -46,11 +59,16 @@ export function StudentsPage() {
     setShowForm(true);
   };
 
-  const handleEdit = (student) => {
-    setEditingStudent(student);
-    setServerFieldErrors(null);
-    setShowForm(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleEdit = async (student) => {
+    try {
+      const current = await readStudent(student.id);
+      setEditingStudent(current);
+      setServerFieldErrors(null);
+      setShowForm(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      showToast(err.message || 'No se pudo consultar el estudiante.', 'error');
+    }
   };
 
   const handleCancelForm = () => {
@@ -60,7 +78,6 @@ export function StudentsPage() {
   };
 
   const handleSave = async (payload) => {
-    setSubmitting(true);
     setServerFieldErrors(null);
     try {
       if (editingStudent) {
@@ -80,8 +97,6 @@ export function StudentsPage() {
       }
       showToast(err.message || 'No se pudo guardar el estudiante.', 'error');
       return false;
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -89,7 +104,6 @@ export function StudentsPage() {
     if (!studentToDelete) {
       return;
     }
-    setDeleting(true);
     try {
       await removeStudent(studentToDelete.id);
       if (editingStudent?.id === studentToDelete.id) {
@@ -100,8 +114,6 @@ export function StudentsPage() {
       setStudentToDelete(null);
     } catch (err) {
       showToast(err.message || 'No se pudo eliminar el estudiante.', 'error');
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -117,7 +129,12 @@ export function StudentsPage() {
           </p>
         </div>
         {!showForm && (
-          <button type="button" className="btn btn-primary" onClick={handleOpenCreate}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleOpenCreate}
+            disabled={busy || Boolean(listError)}
+          >
             <UserPlus size={16} />
             <span>Nuevo estudiante</span>
           </button>
@@ -149,6 +166,11 @@ export function StudentsPage() {
       )}
 
       <section className="card">
+        {reading && (
+          <p className="card-subtitle" role="status">
+            Cargando datos del estudiante…
+          </p>
+        )}
         <div className="card-header">
           <div className="toolbar" style={{ width: '100%' }}>
             <StudentSearch value={searchTerm} onChange={setSearchTerm} disabled={loading} />
@@ -163,9 +185,9 @@ export function StudentsPage() {
         <StudentList
           students={filteredStudents}
           loading={loading}
-          error={error}
+          error={listError}
           isFiltered={Boolean(searchTerm.trim())}
-          busyId={deleting ? studentToDelete?.id : null}
+          busy={busy || showForm}
           onRetry={reload}
           onEdit={handleEdit}
           onRequestDelete={setStudentToDelete}

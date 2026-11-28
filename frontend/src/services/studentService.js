@@ -1,8 +1,8 @@
 import { apiRequest } from './api';
 
-export function getStudents(search = '') {
+export function getStudents(search = '', { signal } = {}) {
   const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
-  return apiRequest(`/students${query}`);
+  return apiRequest(`/students${query}`, { signal });
 }
 
 export function getStudentById(id) {

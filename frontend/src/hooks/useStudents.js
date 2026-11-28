@@ -1,56 +1,73 @@
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import {
   createStudent,
   deleteStudent,
+  getStudentById,
   getStudents,
   updateStudent,
 } from '../services/studentService';
-import { initialStudentState, STUDENT_ACTIONS, studentReducer } from '../reducers/studentReducer';
+import {
+  initialStudentState,
+  STUDENT_OPERATIONS,
+  studentReducer,
+} from '../reducers/studentReducer';
 
 export function useStudents() {
-  const [state, dispatch] = useReducer(studentReducer, initialStudentState);
+  const [students, setStudents] = useState([]);
+  const [{ operation, listError }, dispatch] = useReducer(studentReducer, initialStudentState);
 
-  const loadStudents = useCallback(async () => {
-    dispatch({ type: STUDENT_ACTIONS.FETCH_START });
+  const loadStudents = useCallback(async (signal) => {
+    dispatch({ type: STUDENT_OPERATIONS.LIST });
     try {
-      const data = await getStudents();
-      dispatch({ type: STUDENT_ACTIONS.FETCH_SUCCESS, payload: data });
-    } catch (err) {
-      dispatch({
-        type: STUDENT_ACTIONS.FETCH_ERROR,
-        payload: err.message || 'No se pudo obtener la lista de estudiantes.',
-      });
+      const data = await getStudents('', { signal });
+      if (!signal?.aborted) {
+        setStudents(data);
+        dispatch({ type: 'finished' });
+      }
+    } catch (error) {
+      if (!signal?.aborted) {
+        dispatch({ type: 'finished', listError: error.message });
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadStudents();
+    const controller = new AbortController();
+    loadStudents(controller.signal);
+    return () => controller.abort();
   }, [loadStudents]);
 
-  const addStudent = useCallback(async (payload) => {
-    const created = await createStudent(payload);
-    dispatch({ type: STUDENT_ACTIONS.ADD_STUDENT, payload: created });
-    return created;
-  }, []);
-
-  const editStudent = useCallback(async (id, payload) => {
-    const updated = await updateStudent(id, payload);
-    dispatch({ type: STUDENT_ACTIONS.UPDATE_STUDENT, payload: updated });
-    return updated;
-  }, []);
-
-  const removeStudent = useCallback(async (id) => {
-    await deleteStudent(id);
-    dispatch({ type: STUDENT_ACTIONS.DELETE_STUDENT, payload: id });
-  }, []);
+  async function runOperation(nextOperation, request) {
+    dispatch({ type: nextOperation });
+    try {
+      return await request();
+    } finally {
+      dispatch({ type: 'finished' });
+    }
+  }
 
   return {
-    students: state.items,
-    loading: state.loading,
-    error: state.error,
-    reload: loadStudents,
-    addStudent,
-    editStudent,
-    removeStudent,
+    students,
+    operation,
+    listError,
+    reload: () => loadStudents(),
+    readStudent: (id) => runOperation(STUDENT_OPERATIONS.READ, () => getStudentById(id)),
+    addStudent: (payload) =>
+      runOperation(STUDENT_OPERATIONS.ADD, async () => {
+        const created = await createStudent(payload);
+        setStudents((current) => [created, ...current]);
+        return created;
+      }),
+    editStudent: (id, payload) =>
+      runOperation(STUDENT_OPERATIONS.UPDATE, async () => {
+        const updated = await updateStudent(id, payload);
+        setStudents((current) => current.map((student) => (student.id === id ? updated : student)));
+        return updated;
+      }),
+    removeStudent: (id) =>
+      runOperation(STUDENT_OPERATIONS.DELETE, async () => {
+        await deleteStudent(id);
+        setStudents((current) => current.filter((student) => student.id !== id));
+      }),
   };
 }

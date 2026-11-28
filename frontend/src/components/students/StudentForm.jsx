@@ -124,8 +124,13 @@ export function StudentForm({
             onChange={handleChange}
             disabled={submitting}
             aria-invalid={Boolean(errors.studentCode)}
+            aria-describedby={errors.studentCode ? 'studentCode-error' : undefined}
           />
-          {errors.studentCode && <span className="field-error">{errors.studentCode}</span>}
+          {errors.studentCode && (
+            <span id="studentCode-error" className="field-error">
+              {errors.studentCode}
+            </span>
+          )}
         </div>
 
         <div className="form-field">
@@ -142,8 +147,13 @@ export function StudentForm({
             onChange={handleChange}
             disabled={submitting}
             aria-invalid={Boolean(errors.career)}
+            aria-describedby={errors.career ? 'career-error' : undefined}
           />
-          {errors.career && <span className="field-error">{errors.career}</span>}
+          {errors.career && (
+            <span id="career-error" className="field-error">
+              {errors.career}
+            </span>
+          )}
         </div>
 
         <div className="form-field">
@@ -160,8 +170,13 @@ export function StudentForm({
             onChange={handleChange}
             disabled={submitting}
             aria-invalid={Boolean(errors.firstName)}
+            aria-describedby={errors.firstName ? 'firstName-error' : undefined}
           />
-          {errors.firstName && <span className="field-error">{errors.firstName}</span>}
+          {errors.firstName && (
+            <span id="firstName-error" className="field-error">
+              {errors.firstName}
+            </span>
+          )}
         </div>
 
         <div className="form-field">
@@ -178,8 +193,13 @@ export function StudentForm({
             onChange={handleChange}
             disabled={submitting}
             aria-invalid={Boolean(errors.lastName)}
+            aria-describedby={errors.lastName ? 'lastName-error' : undefined}
           />
-          {errors.lastName && <span className="field-error">{errors.lastName}</span>}
+          {errors.lastName && (
+            <span id="lastName-error" className="field-error">
+              {errors.lastName}
+            </span>
+          )}
         </div>
 
         <div className="form-field">
@@ -196,8 +216,13 @@ export function StudentForm({
             onChange={handleChange}
             disabled={submitting}
             aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? 'email-error' : undefined}
           />
-          {errors.email && <span className="field-error">{errors.email}</span>}
+          {errors.email && (
+            <span id="email-error" className="field-error">
+              {errors.email}
+            </span>
+          )}
         </div>
 
         <div className="form-field">

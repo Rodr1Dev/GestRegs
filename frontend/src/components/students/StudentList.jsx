@@ -8,7 +8,7 @@ export function StudentList({
   loading,
   error,
   isFiltered,
-  busyId = null,
+  busy = false,
   onRetry,
   onEdit,
   onRequestDelete,
@@ -35,7 +35,7 @@ export function StudentList({
   }
 
   return (
-    <div className="table-wrapper">
+    <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabla de estudiantes">
       <table className="data-table">
         <thead>
           <tr>
@@ -49,7 +49,6 @@ export function StudentList({
         </thead>
         <tbody>
           {students.map((student) => {
-            const isRowBusy = busyId === student.id;
             return (
               <tr key={student.id}>
                 <td>
@@ -76,7 +75,7 @@ export function StudentList({
                       type="button"
                       className="btn btn-secondary btn-sm"
                       onClick={() => onEdit(student)}
-                      disabled={isRowBusy}
+                      disabled={busy}
                       aria-label={`Editar a ${student.fullName}`}
                     >
                       <Pencil size={14} />
@@ -86,7 +85,7 @@ export function StudentList({
                       type="button"
                       className="btn btn-danger-outline btn-sm"
                       onClick={() => onRequestDelete(student)}
-                      disabled={isRowBusy}
+                      disabled={busy}
                       aria-label={`Eliminar a ${student.fullName}`}
                     >
                       <Trash2 size={14} />
