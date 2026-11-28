@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SGU - Sistema de Gestión Universitaria API",
-    "description": "Colección de pruebas para autenticación con sesiones, CSRF, CRUD de estudiantes, docentes, cursos, matrículas, calificaciones y resumen del dashboard.",
+    "description": "Ejecuta toda la colección en orden con Postman o Newman sobre una base de demostración. Usa el jar de cookies y variables con las claves de demostración del README. El CRUD crea y elimina su propio estudiante.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -16,6 +16,34 @@
     {
       "key": "studentId",
       "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "teacherPassword",
+      "value": ""
+    },
+    {
+      "key": "studentPassword",
+      "value": ""
+    },
+    {
+      "key": "studentCode",
+      "value": ""
+    },
+    {
+      "key": "studentEmail",
+      "value": ""
+    },
+    {
+      "key": "otherStudentId",
+      "value": ""
+    },
+    {
+      "key": "recordDemoGrade",
+      "value": "false"
     }
   ],
   "item": [
@@ -27,19 +55,44 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/auth/me"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "AUTH-02 - POST /auth/login credenciales inválidas (401)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@unmsm.edu.pe\",\n  \"password\": \"ClaveIncorrecta123!\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "AUTH-01 - POST /auth/login Administrador (200)",
@@ -48,19 +101,23 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Login exitoso (200)', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.test('Rol ADMIN', () => pm.expect(body.role).to.eql('ADMIN'));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rol ADMIN', () => pm.expect(pm.response.json().role).to.eql('ADMIN'));"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@unmsm.edu.pe\",\n  \"password\": \"Admin123!\"\n}"
+              "raw": "{\n  \"email\": \"admin@unmsm.edu.pe\",\n  \"password\": \"{{adminPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           }
@@ -72,8 +129,10 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "const body = pm.response.json();",
-                  "pm.collectionVariables.set('xsrfToken', body.token);"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().token;",
+                  "pm.test('Token CSRF presente', () => pm.expect(token).to.be.a('string').and.not.be.empty);",
+                  "pm.collectionVariables.set('xsrfToken', token);"
                 ]
               }
             }
@@ -88,15 +147,18 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/auth/me"
-          }
-        },
-        {
-          "name": "AUTH-04 - POST /auth/logout cerrar sesión (204)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
-            "url": "{{baseUrl}}/auth/logout"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rol ADMIN', () => pm.expect(pm.response.json().role).to.eql('ADMIN'));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -108,17 +170,43 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/students"
-          }
-        },
-        {
-          "name": "API-04 - POST /students válido (201)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Creado (201)', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('studentId', pm.response.json().id);"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La respuesta es una lista JSON', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "const other = pm.response.json().find(student => student.studentCode === 'STU-2026-002');",
+                  "pm.test('Existe el estudiante de demostración para comprobar la propiedad', () => pm.expect(other).to.exist);",
+                  "if (other) pm.collectionVariables.set('otherStudentId', other.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-04 - POST /students válido (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const tag = pm.variables.replaceIn('{{$guid}}').slice(0, 12);",
+                  "pm.collectionVariables.set('studentCode', 'STU-QA-' + tag);",
+                  "pm.collectionVariables.set('studentEmail', 'qa-' + tag + '@example.test');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const student = pm.response.json();",
+                  "pm.test('El estudiante tiene identificador', () => pm.expect(student.id).to.be.a('number'));",
+                  "pm.collectionVariables.set('studentId', student.id);"
                 ]
               }
             }
@@ -126,12 +214,18 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"studentCode\": \"STU-2026-900\",\n  \"firstName\": \"Valeria\",\n  \"lastName\": \"Campos\",\n  \"email\": \"valeria.campos@unmsm.edu.pe\",\n  \"career\": \"Ingeniería de Sistemas\",\n  \"phone\": \"987111222\",\n  \"active\": true\n}"
+              "raw": "{\n  \"studentCode\": \"{{studentCode}}\",\n  \"firstName\": \"Valeria\",\n  \"lastName\": \"Campos\",\n  \"email\": \"{{studentEmail}}\",\n  \"career\": \"Ingeniería de Sistemas\",\n  \"phone\": \"987111222\",\n  \"active\": true\n}"
             },
             "url": "{{baseUrl}}/students"
           }
@@ -141,138 +235,674 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"studentCode\": \"\",\n  \"firstName\": \"\",\n  \"lastName\": \"\",\n  \"email\": \"correo-invalido\",\n  \"career\": \"\"\n}"
             },
             "url": "{{baseUrl}}/students"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Devuelve errores de campos', () => pm.expect(pm.response.json().fieldErrors).to.have.property('email'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "API-06 - POST /students duplicado (409)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"studentCode\": \"STU-2026-900\",\n  \"firstName\": \"Valeria\",\n  \"lastName\": \"Campos\",\n  \"email\": \"valeria.campos@unmsm.edu.pe\",\n  \"career\": \"Ingeniería de Sistemas\",\n  \"active\": true\n}"
+              "raw": "{\n  \"studentCode\": \"{{studentCode}}\",\n  \"firstName\": \"Valeria\",\n  \"lastName\": \"Campos\",\n  \"email\": \"{{studentEmail}}\",\n  \"career\": \"Ingeniería de Sistemas\",\n  \"active\": true\n}"
             },
             "url": "{{baseUrl}}/students"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "API-02 - GET /students/{id} existente (200)",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/students/{{studentId}}"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Consulta el registro creado', () => pm.expect(pm.response.json().studentCode).to.eql(pm.collectionVariables.get('studentCode')));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "API-03 - GET /students/999999 inexistente (404)",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/students/999999"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "API-07 - PUT /students/{id} válido (200)",
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"studentCode\": \"STU-2026-900\",\n  \"firstName\": \"Valeria\",\n  \"lastName\": \"Campos Silva\",\n  \"email\": \"valeria.campos@unmsm.edu.pe\",\n  \"career\": \"Ciencia de la Computación\",\n  \"phone\": \"987111222\",\n  \"active\": true\n}"
+              "raw": "{\n  \"studentCode\": \"{{studentCode}}\",\n  \"firstName\": \"Valeria\",\n  \"lastName\": \"Campos Silva\",\n  \"email\": \"{{studentEmail}}\",\n  \"career\": \"Ciencia de la Computación\",\n  \"phone\": \"987111222\",\n  \"active\": true\n}"
             },
             "url": "{{baseUrl}}/students/{{studentId}}"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve la carrera actualizada', () => pm.expect(pm.response.json().career).to.eql('Ciencia de la Computación'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "API-08 - PUT /students/999999 inexistente (404)",
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"studentCode\": \"STU-999\",\n  \"firstName\": \"No\",\n  \"lastName\": \"Existe\",\n  \"email\": \"no.existe@unmsm.edu.pe\",\n  \"career\": \"Sistemas\",\n  \"active\": true\n}"
             },
             "url": "{{baseUrl}}/students/999999"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "API-09 - DELETE /students/{id} existente (204)",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/students/{{studentId}}"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "API-10 - DELETE /students/999999 inexistente (404)",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/students/999999"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET del registro eliminado (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/students/{{studentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "3. Módulos Académicos y Roles",
+      "name": "3. Consultas administrativas",
       "item": [
         {
           "name": "GET /dashboard/summary",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/dashboard/summary"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET /teachers (ADMIN)",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/teachers"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La respuesta es una lista JSON', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET /courses (filtrado por rol)",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/courses"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La respuesta es una lista JSON', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET /grades (filtrado por rol)",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/grades"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La respuesta es una lista JSON', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-04 - POST /auth/logout cerrar sesión (204)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/me después del logout ADMIN (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Docente",
+      "item": [
+        {
+          "name": "POST /auth/login Docente (200)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"docente@unmsm.edu.pe\",\n  \"password\": \"{{teacherPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rol TEACHER', () => pm.expect(pm.response.json().role).to.eql('TEACHER'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/csrf Docente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().token;",
+                  "pm.test('Token CSRF presente', () => pm.expect(token).to.be.a('string').and.not.be.empty);",
+                  "pm.collectionVariables.set('xsrfToken', token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/csrf"
           }
         },
+        {
+          "name": "GET /courses del docente (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/courses"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La respuesta es una lista JSON', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-08 - POST /courses sin permiso (403)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/courses",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"QA-401\",\n  \"name\": \"Curso de prueba\",\n  \"credits\": 3,\n  \"academicTerm\": \"2026-II\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/logout Docente (204)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Estudiante",
+      "item": [
+        {
+          "name": "POST /auth/login Estudiante (200)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"estudiante@unmsm.edu.pe\",\n  \"password\": \"{{studentPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rol STUDENT', () => pm.expect(pm.response.json().role).to.eql('STUDENT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/csrf Estudiante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().token;",
+                  "pm.test('Token CSRF presente', () => pm.expect(token).to.be.a('string').and.not.be.empty);",
+                  "pm.collectionVariables.set('xsrfToken', token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/csrf"
+          }
+        },
+        {
+          "name": "GET /courses matriculados (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/courses"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La respuesta es una lista JSON', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /grades propias (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/grades"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La respuesta es una lista JSON', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-07 - GET /students sin permiso (403)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/students"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-10 - GET /grades de otro estudiante (403)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/grades/student/{{otherStudentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/logout Estudiante (204)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/me después del logout STUDENT (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Registrar calificación manualmente",
+      "description": "Inicia sesión como docente y solicita CSRF. El ejemplo sobrescribe una nota precargada en la base de demostración. Ajusta los identificadores según GET /courses y GET /courses/{id}/students.",
+      "item": [
         {
           "name": "POST /grades (TEACHER registra calificación)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"studentId\": 1,\n  \"courseId\": 1,\n  \"academicTerm\": \"2026-II\",\n  \"score\": 18.00,\n  \"observations\": \"Buen desempeño en laboratorio\"\n}"
             },
             "url": "{{baseUrl}}/grades"
-          }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (pm.variables.get('recordDemoGrade') !== 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Nota registrada', () => pm.expect(pm.response.json().score).to.eql(18));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
