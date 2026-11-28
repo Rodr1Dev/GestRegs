@@ -271,7 +271,7 @@ textarea:focus-visible {
   gap: 24px;
 }
 
-.mobile-menu-btn {
+.btn.mobile-menu-btn {
   display: none;
 }
 
@@ -879,7 +879,7 @@ textarea:focus-visible {
     margin-left: 0;
   }
 
-  .mobile-menu-btn {
+  .btn.mobile-menu-btn {
     display: inline-flex;
   }
 
