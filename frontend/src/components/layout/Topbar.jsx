@@ -16,7 +16,15 @@ function getInitials(name = 'US') {
     .join('');
 }
 
-export function Topbar({ title, user, onToggleMenu, onLogout, logoutPending }) {
+export function Topbar({
+  title,
+  user,
+  menuButtonRef,
+  sidebarOpen,
+  onOpenMenu,
+  onLogout,
+  logoutPending,
+}) {
   const displayName = user?.fullName || 'Usuario GestRegs';
   const roleLabel = ROLE_LABELS[user?.role] || user?.role || 'Invitado';
 
@@ -24,10 +32,13 @@ export function Topbar({ title, user, onToggleMenu, onLogout, logoutPending }) {
     <header className="topbar">
       <div className="topbar-left">
         <button
+          ref={menuButtonRef}
           type="button"
           className="btn btn-secondary btn-sm mobile-menu-btn"
-          onClick={onToggleMenu}
+          onClick={onOpenMenu}
           aria-label="Abrir menú de navegación"
+          aria-controls="app-sidebar"
+          aria-expanded={sidebarOpen}
         >
           <Menu size={18} />
         </button>

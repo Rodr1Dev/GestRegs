@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -53,11 +54,27 @@ const NAV_ITEMS = [
 
 export function Sidebar({ userRole = 'ADMIN', isOpen, onClose, onLogout, logoutPending }) {
   const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(userRole));
+  const closeButtonRef = useRef(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      closeButtonRef.current?.focus();
+    }
+  }, [isOpen]);
 
   return (
     <>
       {isOpen && <div className="sidebar-backdrop" onClick={onClose} aria-hidden="true" />}
-      <aside className={`sidebar ${isOpen ? 'open' : ''}`} aria-label="Navegación principal">
+      <aside
+        id="app-sidebar"
+        className={`sidebar ${isOpen ? 'open' : ''}`}
+        aria-label="Navegación principal"
+        onKeyDown={(event) => {
+          if (isOpen && event.key === 'Escape') {
+            onClose();
+          }
+        }}
+      >
         <div className="sidebar-brand">
           <div className="brand-mark brand-mark-logo" aria-hidden="true">
             <img src={sguLogo} alt="" className="brand-logo-img" />
@@ -68,6 +85,7 @@ export function Sidebar({ userRole = 'ADMIN', isOpen, onClose, onLogout, logoutP
           </div>
           {isOpen && (
             <button
+              ref={closeButtonRef}
               type="button"
               className="btn btn-ghost btn-sm mobile-menu-btn"
               onClick={onClose}

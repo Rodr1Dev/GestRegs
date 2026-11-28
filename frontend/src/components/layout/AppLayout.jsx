@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -15,15 +15,23 @@ const TITLES_BY_PATH = {
 
 export function AppLayout({ user, onLogout, logoutPending, logoutError }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const menuButtonRef = useRef(null);
   const location = useLocation();
   const title = TITLES_BY_PATH[location.pathname] || 'GestRegs';
+
+  function closeSidebar() {
+    if (sidebarOpen) {
+      setSidebarOpen(false);
+      menuButtonRef.current?.focus();
+    }
+  }
 
   return (
     <div className="app-shell">
       <Sidebar
         userRole={user?.role || 'ADMIN'}
         isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
+        onClose={closeSidebar}
         onLogout={onLogout}
         logoutPending={logoutPending}
       />
@@ -31,7 +39,9 @@ export function AppLayout({ user, onLogout, logoutPending, logoutError }) {
         <Topbar
           title={title}
           user={user}
-          onToggleMenu={() => setSidebarOpen((prev) => !prev)}
+          menuButtonRef={menuButtonRef}
+          sidebarOpen={sidebarOpen}
+          onOpenMenu={() => setSidebarOpen(true)}
           onLogout={onLogout}
           logoutPending={logoutPending}
         />
