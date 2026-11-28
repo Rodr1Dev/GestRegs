@@ -1,0 +1,280 @@
+{
+  "info": {
+    "name": "SGU - Sistema de Gestión Universitaria API",
+    "description": "Colección de pruebas para autenticación con sesiones, CSRF, CRUD de estudiantes, docentes, cursos, matrículas, calificaciones y resumen del dashboard.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "xsrfToken",
+      "value": ""
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Autenticación y Sesión",
+      "item": [
+        {
+          "name": "AUTH-06 - GET /auth/me sin sesión (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "AUTH-02 - POST /auth/login credenciales inválidas (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@unmsm.edu.pe\",\n  \"password\": \"ClaveIncorrecta123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "AUTH-01 - POST /auth/login Administrador (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login exitoso (200)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Rol ADMIN', () => pm.expect(body.role).to.eql('ADMIN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@unmsm.edu.pe\",\n  \"password\": \"Admin123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "GET /auth/csrf - Obtener token CSRF",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('xsrfToken', body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/csrf"
+          }
+        },
+        {
+          "name": "AUTH-03 - GET /auth/me sesión actual (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "AUTH-04 - POST /auth/logout cerrar sesión (204)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. CRUD de Estudiantes (ADMIN)",
+      "item": [
+        {
+          "name": "API-01 - GET /students (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/students"
+          }
+        },
+        {
+          "name": "API-04 - POST /students válido (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Creado (201)', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('studentId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentCode\": \"STU-2026-900\",\n  \"firstName\": \"Valeria\",\n  \"lastName\": \"Campos\",\n  \"email\": \"valeria.campos@unmsm.edu.pe\",\n  \"career\": \"Ingeniería de Sistemas\",\n  \"phone\": \"987111222\",\n  \"active\": true\n}"
+            },
+            "url": "{{baseUrl}}/students"
+          }
+        },
+        {
+          "name": "API-05 - POST /students datos inválidos (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentCode\": \"\",\n  \"firstName\": \"\",\n  \"lastName\": \"\",\n  \"email\": \"correo-invalido\",\n  \"career\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/students"
+          }
+        },
+        {
+          "name": "API-06 - POST /students duplicado (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentCode\": \"STU-2026-900\",\n  \"firstName\": \"Valeria\",\n  \"lastName\": \"Campos\",\n  \"email\": \"valeria.campos@unmsm.edu.pe\",\n  \"career\": \"Ingeniería de Sistemas\",\n  \"active\": true\n}"
+            },
+            "url": "{{baseUrl}}/students"
+          }
+        },
+        {
+          "name": "API-02 - GET /students/{id} existente (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/students/{{studentId}}"
+          }
+        },
+        {
+          "name": "API-03 - GET /students/999999 inexistente (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/students/999999"
+          }
+        },
+        {
+          "name": "API-07 - PUT /students/{id} válido (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentCode\": \"STU-2026-900\",\n  \"firstName\": \"Valeria\",\n  \"lastName\": \"Campos Silva\",\n  \"email\": \"valeria.campos@unmsm.edu.pe\",\n  \"career\": \"Ciencia de la Computación\",\n  \"phone\": \"987111222\",\n  \"active\": true\n}"
+            },
+            "url": "{{baseUrl}}/students/{{studentId}}"
+          }
+        },
+        {
+          "name": "API-08 - PUT /students/999999 inexistente (404)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentCode\": \"STU-999\",\n  \"firstName\": \"No\",\n  \"lastName\": \"Existe\",\n  \"email\": \"no.existe@unmsm.edu.pe\",\n  \"career\": \"Sistemas\",\n  \"active\": true\n}"
+            },
+            "url": "{{baseUrl}}/students/999999"
+          }
+        },
+        {
+          "name": "API-09 - DELETE /students/{id} existente (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "url": "{{baseUrl}}/students/{{studentId}}"
+          }
+        },
+        {
+          "name": "API-10 - DELETE /students/999999 inexistente (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "url": "{{baseUrl}}/students/999999"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Módulos Académicos y Roles",
+      "item": [
+        {
+          "name": "GET /dashboard/summary",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dashboard/summary"
+          }
+        },
+        {
+          "name": "GET /teachers (ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/teachers"
+          }
+        },
+        {
+          "name": "GET /courses (filtrado por rol)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/courses"
+          }
+        },
+        {
+          "name": "GET /grades (filtrado por rol)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/grades"
+          }
+        },
+        {
+          "name": "POST /grades (TEACHER registra calificación)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": 1,\n  \"courseId\": 1,\n  \"academicTerm\": \"2026-II\",\n  \"score\": 18.00,\n  \"observations\": \"Buen desempeño en laboratorio\"\n}"
+            },
+            "url": "{{baseUrl}}/grades"
+          }
+        }
+      ]
+    }
+  ]
+}
