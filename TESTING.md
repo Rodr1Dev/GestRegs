@@ -1,123 +1,83 @@
-# TESTING.md - Plan de pruebas y evidencias
+# Pruebas y evidencia de GestRegs
 
-## 1. Objetivo
+Revisión ejecutada el **28 de noviembre de 2026**. El entorno usó Java 17.0.12, Maven 3.10.2, Spring Boot 3.4.5, Node 22.9.0, Vite 6.4.6 y PostgreSQL 16.16 en Docker. Para aislar la base de demostración se usaron los puertos 55433 (PostgreSQL), 18080 (API), 15173 (Vite) y 18443 (verificación local de HTTPS).
 
-Documentar las pruebas reales ejecutadas sobre la integración React + Spring Boot + PostgreSQL, el manejo de estado en React y la autenticación basada en sesiones con roles. Todos los resultados registrados a continuación corresponden a ejecuciones reales realizadas el 2026-11-28 contra PostgreSQL 16 (Docker), Spring Boot 3.4.5 en `http://localhost:8080` y React + Vite en `http://localhost:5173`.
+## Compilación y pruebas automatizadas
 
-## 2. Pruebas de API (HTTP / Colección Postman)
+| Comando o ejecución | Resultado observado |
+|---|---|
+| `./mvnw.cmd spotless:apply spotless:check verify` | Spotless pasó, se generó el JAR y pasaron 10 pruebas JUnit con H2 y MockMvc. |
+| `npm ci`, `npm run format`, `npm run format:check`, `npm run lint`, `npm test` y `npm run build` | Instalación, formato, lint y compilación correctos. Pasaron las 3 pruebas del reducer. |
+| `docker compose up -d --wait` y `./mvnw.cmd spring-boot:run` con configuración aislada | PostgreSQL quedó saludable y Flyway aplicó las tres migraciones a una base vacía. Vite arrancó con `npm run dev`. |
+| Colección de Postman ejecutada con Newman 6.2.3 | 35 solicitudes, 54 aserciones aprobadas y 0 fallos. El caso manual de notas se probó desde React. |
+| Edge 158 automatizado con Playwright | CRUD de estudiantes, estados de la interfaz, navegación por rol, registro y lectura de notas, cierre y expiración de sesión. |
 
-Colección lista para importar en Postman: `docs/sgu-postman-collection.json`.  
-Base URL verificada: `http://localhost:8080/api`.
+Para repetir las pruebas HTTP, importa la [colección de Postman](docs/sgu-postman-collection.json) en Postman o usa Newman. El [README](README.md) indica la configuración de credenciales de demostración.
 
-| ID | Prueba | Resultado esperado | Estado |
-|---|---|---|---|
-| API-01 | GET `/students` | HTTP 200 y lista JSON (3 registros iniciales) | Aprobado (HTTP 200, 3 registros) |
-| API-02 | GET `/students/{id}` existente | HTTP 200 y estudiante | Aprobado (HTTP 200, ID 5) |
-| API-03 | GET `/students/{id}` inexistente | HTTP 404 | Aprobado (HTTP 404) |
-| API-04 | POST `/students` válido | HTTP 201 y registro creado | Aprobado (HTTP 201, ID 5) |
-| API-05 | POST con datos inválidos | HTTP 400 y detalle de validación | Aprobado (HTTP 400 + `fieldErrors`) |
-| API-06 | POST con dato único duplicado | Conflicto controlado HTTP 409 | Aprobado (HTTP 409) |
-| API-07 | PUT `/students/{id}` válido | HTTP 200 y datos actualizados | Aprobado (HTTP 200) |
-| API-08 | PUT de ID inexistente | HTTP 404 | Aprobado (HTTP 404) |
-| API-09 | DELETE `/students/{id}` existente | HTTP 204 | Aprobado (HTTP 204) |
-| API-10 | DELETE de ID inexistente | HTTP 404 | Aprobado (HTTP 404) |
+## Actividad 1 · Integración y persistencia
 
-## 3. Pruebas desde React
+| Caso | Resultado observado en Newman |
+|---|---|
+| API-01 / API-02 | GET de la lista devolvió 200 y un arreglo JSON. GET por ID devolvió 200 con el código creado por la misma ejecución. |
+| API-04 / API-05 / API-06 | La creación devolvió 201 y un ID. El formulario inválido devolvió 400 con errores de campo. El duplicado devolvió 409. |
+| API-07 | PUT devolvió 200 con la carrera actualizada. |
+| API-09 | DELETE devolvió 204. Una consulta posterior del mismo registro devolvió 404. |
+| API-03 / API-08 / API-10 | GET, PUT y DELETE de un ID inexistente devolvieron 404. |
 
-Ejecutadas en vivo en el navegador contra `http://localhost:5173` conectado al backend y PostgreSQL.
-
-| ID | Acción | Resultado esperado | Estado |
-|---|---|---|---|
-| UI-01 | Abrir módulo Estudiantes | Se muestra la lista del backend | Aprobado (3 estudiantes sembrados) |
-| UI-02 | Registrar estudiante válido | Se guarda y aparece en la lista | Aprobado (`STU-2026-777`, toast de éxito, contador pasa a 4) |
-| UI-03 | Enviar formulario incompleto | Se muestran errores de validación | Aprobado (5 errores de campo visibles) |
-| UI-04 | Buscar por nombre | Lista filtrada dinámicamente | Aprobado (`Andrés` filtra a 1 de 4; limpiar restaura 4) |
-| UI-05 | Revisar contador | Cantidad coincide con registros mostrados | Aprobado (`3 estudiantes registrados`, `Mostrando 1 de 4 estudiantes`) |
-| UI-06 | Editar estudiante | Cambios persistidos y visibles | Aprobado (carrera actualizada a `Ciencia de Datos`) |
-| UI-07 | Cancelar edición | No se modifican datos | Aprobado (formulario cerrado sin mutar registros) |
-| UI-08 | Eliminar estudiante | Se solicita confirmación | Aprobado (`ConfirmDialog` modal visible) |
-| UI-09 | Confirmar eliminación | Registro desaparece y backend lo elimina | Aprobado (contador regresa a 3) |
-| UI-10 | Backend no disponible / error HTTP | Mensaje de error claro y opción de reintento | Aprobado (`ErrorState` con botón Reintentar y `api.js` normaliza red/HTTP) |
-| UI-11 | Solicitud en curso | Indicador de carga y deshabilitación de botones | Aprobado (`LoadingState` + `disabled={submitting}`) |
-| UI-12 | Lista sin registros / sin coincidencias | Se muestra estado vacío | Aprobado (`EmptyState` diferenciado para filtro y lista vacía) |
-
-## 4. Verificación de PostgreSQL
-
-Se verificaron las migraciones Flyway (`V1`, `V2`, `V3`) y la persistencia real de `INSERT`, `UPDATE` y `DELETE` directamente en el contenedor `sgu-postgres` (`university_management`):
+En Edge, el administrador creó, editó y eliminó el estudiante de prueba `STU-UI-3086419` desde la interfaz. Después de cada acción se consultó PostgreSQL directamente con `psql`.
 
 ```sql
--- Migraciones aplicadas
-SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;
--- Resultado: V1 (create students table, t), V2 (create users table, t), V3 (create academic tables, t)
+SELECT version, success FROM flyway_schema_history ORDER BY installed_rank;
+-- 1 → true, 2 → true, 3 → true
 
--- Verificación tras POST /api/students (HTTP 201, id=5)
-SELECT id, student_code, first_name, last_name, career FROM students WHERE id = 5;
--- Resultado: 5 | STU-2026-950 | Valeria | Campos | Ingeniería de Sistemas
+SELECT first_name, career FROM students WHERE student_code = 'STU-UI-3086419';
+-- Tras el alta: Andrés | Ingeniería de Sistemas
+-- Tras cancelar una edición: Andrés | Ingeniería de Sistemas
+-- Tras guardar la edición: Andrés | Ciencia de Datos
 
--- Verificación tras PUT /api/students/5 (HTTP 200)
-SELECT id, student_code, last_name, career FROM students WHERE id = 5;
--- Resultado: 5 | STU-2026-950 | Campos Silva | Ciencia de la Computación
-
--- Verificación tras DELETE /api/students/5 (HTTP 204, borrado físico)
-SELECT count(*) AS remaining_after_delete FROM students WHERE id = 5;
--- Resultado: 0
+SELECT count(*) FROM students WHERE student_code = 'STU-UI-3086419';
+-- Tras confirmar el borrado: 0
 ```
 
-## 5. Pruebas de estado React
+## Actividad 2 · Estado en React
 
-Verificadas mediante `npm test` (`node --test src/reducers/studentReducer.test.js`: 3/3 aprobadas) y pruebas interactivas en `/students`:
+| Acción en el navegador | Resultado observado |
+|---|---|
+| Listar y buscar por nombre | Se mostraron 3 registros iniciales. «Lucía» filtró a 1 de 3, una búsqueda sin resultados mostró el estado vacío y limpiar restauró los 3 registros. |
+| Enviar formulario vacío | Cinco campos mostraron errores. El correo quedó asociado a su mensaje mediante `aria-describedby`. |
+| Alta con respuesta demorada | El botón de envío quedó deshabilitado durante la solicitud y el contador pasó de 3 a 4 al recibir la respuesta real. |
+| Editar y cancelar | La apertura solicitó el registro por ID. Cancelar conservó los datos en PostgreSQL. Guardar actualizó la fila y la carrera almacenada. |
+| Confirmar y cancelar borrado | El diálogo abrió con foco en «Cancelar». Escape lo cerró y conservó el registro. Tras confirmar el borrado, el contador volvió a 3. |
+| Listado demorado, error de red y reintento | Playwright retrasó y abortó la solicitud para reproducir carga y error. «Reintentar» volvió a cargar la lista real. |
+| Listado sin registros | Una respuesta simulada `[]` mostró «No hay estudiantes registrados». |
 
-| ID | Caso | Resultado esperado | Estado |
-|---|---|---|---|
-| STATE-01 | `useState` en formulario | Inputs reflejan el estado | Aprobado |
-| STATE-02 | Props entre formulario y lista | Componentes reciben datos y callbacks correctamente | Aprobado |
-| STATE-03 | Lifting State Up | Estado compartido en `StudentsPage` para búsqueda, contador, formulario y lista | Aprobado |
-| STATE-04 | `useReducer` add | `ADD_STUDENT` agrega el registro al estado | Aprobado (test unitario + UI) |
-| STATE-05 | `useReducer` update | `UPDATE_STUDENT` actualiza el registro correcto | Aprobado (test unitario + UI) |
-| STATE-06 | `useReducer` delete | `DELETE_STUDENT` elimina el registro correcto | Aprobado (test unitario + UI) |
-| STATE-07 | Server state | UI se sincroniza con la respuesta real de la API | Aprobado |
-| STATE-08 | Error de servidor | `FETCH_ERROR` mantiene el error separado de lista vacía | Aprobado (test unitario + UI) |
+Las tres pruebas unitarias cubrieron el inicio y fin de cada operación del reducer, el reintento tras error del listado y la conservación del estado para acciones desconocidas. La ejecución en navegador verificó que formulario, tabla, buscador y contador se mantuvieran sincronizados.
 
-## 6. Pruebas de autenticación y roles
+## Actividad 3 · Sesiones y roles
 
-Verificadas tanto por JUnit (`./mvnw test`: 10/10 pruebas en `SguBackendApplicationTests`, `StudentControllerTest`, `AuthSecurityTest`, `AcademicModulesTest`) como por solicitudes HTTP reales y navegador:
+| Caso | Resultado observado |
+|---|---|
+| Inicio de sesión y consulta de sesión | Newman obtuvo HTTP 200 con los roles ADMIN, TEACHER y STUDENT. Las credenciales incorrectas devolvieron 401 y Edge mostró feedback. El perfil comprobó la sesión contra el servidor. |
+| Cierre de sesión | POST devolvió 204 y `GET /api/auth/me` devolvió 401. En Edge, un fallo de red simulado mostró el error sin representar el cierre como exitoso. El reintento invalidó la sesión. MockMvc también verificó 403 sin CSRF y la rotación del identificador previo al autenticar. |
+| Expiración por inactividad | Con `SESSION_TIMEOUT_MINUTES=1`, el perfil mostró «1 minuto». Tras 65 segundos sin solicitar datos, el servidor devolvió 401 y React redirigió a `/login` con el aviso de expiración. El backend HTTPS con la configuración predeterminada informó 30 minutos. |
+| Sesión y CORS | HTTP local emitió `SGU_SESSION` con `Path=/`, `HttpOnly` y `SameSite=Lax`, junto con `XSRF-TOKEN`. HTTPS local con `COOKIE_SECURE=true` añadió `Secure`. El preflight autorizó el origen de Vite con credenciales y rechazó un origen distinto con 403. |
+| Administrador | Newman obtuvo 200 en estudiantes, docentes, cursos y dashboard. MockMvc verificó el CRUD de docentes y cursos, la matrícula y su retiro. |
+| Docente | Edge mostró los cursos asignados y bloqueó la ruta de estudiantes. Registró 18.25 en «Base de Datos II» con HTTP 201. La consulta SQL devolvió 18.25. Newman verificó 403 al intentar crear un curso. MockMvc verificó 403 al consultar matriculados de un curso ajeno. |
+| Estudiante | Edge mostró cursos matriculados y calificaciones propias, incluida la nota registrada por el docente. La ruta de docentes mostró «Acceso restringido». Newman verificó 403 al consultar gestión de estudiantes y las notas de otro estudiante. |
 
-| ID | Caso | Resultado esperado | Estado |
-|---|---|---|---|
-| AUTH-01 | Login con credenciales válidas | Sesión iniciada (HTTP 200) | Aprobado (`admin`, `docente` y `estudiante`) |
-| AUTH-02 | Login con credenciales incorrectas | Acceso rechazado sin revelar detalles (HTTP 401) | Aprobado (HTTP 401 + alerta en UI) |
-| AUTH-03 | Consultar sesión actual | `GET /api/auth/me` devuelve usuario y rol | Aprobado (HTTP 200) |
-| AUTH-04 | Logout | Sesión invalidada en el servidor (HTTP 204; siguiente `/auth/me` -> 401) | Aprobado |
-| AUTH-05 | Sesión expirada | Timeout configurado (`server.servlet.session.timeout=30m`) y redirección a `/login` al recibir 401 | Aprobado (configuración y flujo verificados) |
-| AUTH-06 | Usuario anónimo accede a endpoint protegido | HTTP 401 | Aprobado (`GET /api/students` -> 401) |
-| AUTH-07 | Estudiante intenta gestionar estudiantes | HTTP 403 | Aprobado (`GET /api/students` -> 403) |
-| AUTH-08 | Docente intenta gestionar cursos sin permiso | HTTP 403 | Aprobado (`POST /api/courses` -> 403) |
-| AUTH-09 | Administrador accede a gestión permitida | Acceso concedido (HTTP 200/201/204) | Aprobado |
-| AUTH-10 | Estudiante consulta calificaciones de otro estudiante | Acceso denegado (HTTP 403) | Aprobado (`GET /api/grades/student/2` -> 403) |
-| AUTH-11 | Verificar cookie de sesión | `SGU_SESSION` con `Path=/; HttpOnly; SameSite=Lax` (`Secure` parametrizable para HTTPS) + `XSRF-TOKEN` | Aprobado |
+## Interfaz y accesibilidad
 
-## 7. Pruebas visuales y accesibilidad
+- Escritorio de 1440 × 900, tablet de 768 × 1024 y móvil de 390 × 844 verificados en Edge. En móvil, el desplazamiento horizontal quedó dentro del contenedor de la tabla.
+- Se verificaron foco visible, apertura del menú móvil con Enter, retorno del foco con Escape, desplazamiento horizontal de la tabla con flechas y cancelación del diálogo con Escape. Se revisó el contraste de texto en fondos claros y de las etiquetas de estado intervenidas. Los pares ajustados alcanzan al menos 5.7:1.
+- Las capturas se tomaron sobre registros de demostración. [Inicio de sesión](docs/screenshots/login.png) · [Inicio de sesión móvil](docs/screenshots/login-mobile.png) · [Estudiantes en escritorio](docs/screenshots/students-desktop.png) · [Estudiantes en móvil](docs/screenshots/students-mobile.png)
 
-- [x] Login en escritorio y móvil.
-- [x] Sidebar y navegación diferenciada por rol (`ADMIN`, `TEACHER`, `STUDENT`).
-- [x] Tabla de estudiantes en escritorio y móvil (`390x844` sin desbordamiento de página; scroll horizontal controlado en `.table-wrapper`).
-- [x] Formulario con errores por campo y notificaciones toast de éxito/error.
-- [x] Estados loading, error y empty diferenciados.
-- [x] Navegación con teclado y foco visible (`:focus-visible`).
-- [x] Contraste y etiquetas visibles en formularios (`<label htmlFor>` y `aria-label`).
-- [x] No existen botones sin acción.
+## Incidencias y correcciones
 
-## 8. Registro de incidencias
-
-| Fecha | ID de prueba | Problema | Causa | Solución | Estado |
-|---|---|---|---|---|---|
-| 2026-11-28 | API-04 | `Invoke-WebRequest` devolvió HTTP 400 al enviar texto con tildes (`Ingeniería`) en PowerShell 5.1 | PowerShell 5.1 codifica `-Body` de tipo string en ANSI en lugar de UTF-8, generando JSON malformado en el cliente de prueba | Enviar el payload como bytes UTF-8 (`[System.Text.Encoding]::UTF8.GetBytes(...)`) con `Content-Type: application/json; charset=utf-8` | Resuelto |
-
-## 9. Resumen de ejecución
-
-- Total de pruebas ejecutadas: 41 (10 API + 12 UI + 8 Estado + 11 Autenticación/Roles; respaldadas por 10 pruebas JUnit backend y 3 pruebas unitarias frontend)
-- Pruebas aprobadas: 41
-- Pruebas fallidas: 0
-- Pruebas pendientes: 0
-- Incidencias críticas abiertas: 0
-- Responsable/fecha: Rodrigo Dulanto - 2026-11-28
+| Hallazgo | Corrección y verificación |
+|---|---|
+| La colección cerraba la sesión de administrador antes de ejecutar el CRUD. | Se reordenó según el flujo de autenticación, se añadieron aserciones y se ejecutó completa en Newman. |
+| La lista de estudiantes se guardaba exclusivamente en el reducer y el formulario de edición reutilizaba la fila visible. | Se incorporó `useState` para la lista, se mantuvo `useReducer` para las operaciones y se carga el registro vigente al editar. |
+| Una sesión expirada dejaba una vista autenticada y el perfil mostraba un plazo fijo. | Los módulos protegidos atienden HTTP 401. El perfil lee el plazo real de la sesión. Se verificó la expiración con un plazo de un minuto. |
+| Un error al cerrar sesión se trataba visualmente como cierre exitoso. | Se muestra feedback y se permite reintentar mientras el servidor conserva la sesión. Se verificó en Edge. |
+| Algunas etiquetas de estado tenían contraste bajo sobre fondos teñidos y el diálogo de borrado carecía de foco inicial. | Se ajustaron los colores de texto y se usó un diálogo nativo que recibe el foco y responde a Escape. |
+| Windows bloqueó el JAR durante el reempaquetado al quedar una instancia de pruebas en ejecución. | Se cerró esa instancia, se repitió `verify` y se validó el arranque con Maven Wrapper. |
