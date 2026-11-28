@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sgu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-university_management}
+      POSTGRES_USER: ${DB_USERNAME:-sgu_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-sgu_dev_password}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - sgu_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-sgu_user} -d ${DB_NAME:-university_management}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  sgu_pgdata:
