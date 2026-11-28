@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { SESSION_EXPIRED_EVENT } from '../services/api';
 import {
   fetchCsrfToken,
   getCurrentUser,
@@ -13,21 +14,34 @@ export function AuthProvider({ children }) {
   const [initializing, setInitializing] = useState(true);
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState('');
 
-  const refreshSession = useCallback(async () => {
-    try {
-      const current = await getCurrentUser();
-      setUser(current);
-      return current;
-    } catch {
-      setUser(null);
-      return null;
-    } finally {
-      setInitializing(false);
-    }
+  const expireSession = useCallback(() => {
+    setUser(null);
+    setSessionExpiredMessage('Tu sesión expiró. Inicia sesión nuevamente para continuar.');
   }, []);
 
+  const refreshSession = useCallback(
+    async (initial = false) => {
+      try {
+        const current = await getCurrentUser();
+        setUser(current);
+        return current;
+      } catch (error) {
+        if (!initial) {
+          if (error.status !== 401) {
+            throw error;
+          }
+          expireSession();
+        }
+        return null;
+      } finally {
+        setInitializing(false);
+      }
+    },
+    [expireSession]
+  );
+
   useEffect(() => {
-    refreshSession();
+    refreshSession(true);
   }, [refreshSession]);
 
   const login = useCallback(async (credentials) => {
@@ -42,17 +56,21 @@ export function AuthProvider({ children }) {
     try {
       await fetchCsrfToken();
       await logoutRequest();
-    } catch {
-      // Clear local session view even if server session already expired
-    } finally {
-      setUser(null);
+    } catch (error) {
+      if (error.status !== 401) {
+        throw error;
+      }
     }
+    setUser(null);
   }, []);
 
-  const handleSessionExpired = useCallback(() => {
-    setUser(null);
-    setSessionExpiredMessage('Tu sesión expiró. Inicia sesión nuevamente para continuar.');
-  }, []);
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    window.addEventListener(SESSION_EXPIRED_EVENT, expireSession);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expireSession);
+  }, [user, expireSession]);
 
   return (
     <AuthContext.Provider
@@ -64,7 +82,6 @@ export function AuthProvider({ children }) {
         login,
         logout,
         refreshSession,
-        handleSessionExpired,
       }}
     >
       {children}

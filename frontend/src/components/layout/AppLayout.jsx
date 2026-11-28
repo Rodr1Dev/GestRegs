@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { ErrorState } from '../feedback/ErrorState';
 
 const TITLES_BY_PATH = {
   '/': 'Dashboard',
@@ -12,7 +13,7 @@ const TITLES_BY_PATH = {
   '/profile': 'Mi Perfil',
 };
 
-export function AppLayout({ user, onLogout }) {
+export function AppLayout({ user, onLogout, logoutPending, logoutError }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
   const title = TITLES_BY_PATH[location.pathname] || 'GestRegs';
@@ -24,6 +25,7 @@ export function AppLayout({ user, onLogout }) {
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onLogout={onLogout}
+        logoutPending={logoutPending}
       />
       <div className="app-main">
         <Topbar
@@ -31,9 +33,11 @@ export function AppLayout({ user, onLogout }) {
           user={user}
           onToggleMenu={() => setSidebarOpen((prev) => !prev)}
           onLogout={onLogout}
+          logoutPending={logoutPending}
         />
         <main className="page-content">
-          <Outlet />
+          {logoutError && <ErrorState title="Cierre de sesión pendiente" message={logoutError} />}
+          <Outlet context={{ onLogout, logoutPending }} />
         </main>
       </div>
     </div>

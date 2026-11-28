@@ -3,6 +3,7 @@ server:
   servlet:
     session:
       timeout: ${SESSION_TIMEOUT_MINUTES:30}m
+      tracking-modes: cookie
       cookie:
         name: SGU_SESSION
         http-only: true
@@ -15,7 +16,7 @@ spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:university_management}
     username: ${DB_USERNAME:sgu_user}
-    password: ${DB_PASSWORD:sgu_dev_password}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     open-in-view: false
@@ -32,4 +33,4 @@ app:
   cors:
     allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
   seed:
-    enabled: ${APP_SEED_ENABLED:true}
+    enabled: ${APP_SEED_ENABLED:false}

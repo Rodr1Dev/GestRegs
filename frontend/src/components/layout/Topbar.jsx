@@ -16,7 +16,7 @@ function getInitials(name = 'US') {
     .join('');
 }
 
-export function Topbar({ title, user, onToggleMenu, onLogout }) {
+export function Topbar({ title, user, onToggleMenu, onLogout, logoutPending }) {
   const displayName = user?.fullName || 'Usuario GestRegs';
   const roleLabel = ROLE_LABELS[user?.role] || user?.role || 'Invitado';
 
@@ -48,6 +48,7 @@ export function Topbar({ title, user, onToggleMenu, onLogout }) {
           type="button"
           className="btn btn-secondary btn-sm"
           onClick={onLogout}
+          disabled={logoutPending}
           aria-label="Cerrar sesión"
         >
           <LogOut size={15} />

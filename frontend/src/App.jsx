@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+} from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { AppLayout } from './components/layout/AppLayout';
@@ -48,25 +56,39 @@ function LoginRoute() {
 
 function AuthenticatedShell() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const [logoutPending, setLogoutPending] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
+    setLogoutPending(true);
+    setLogoutError('');
+    try {
+      await logout();
+    } catch (error) {
+      setLogoutError(`No se pudo cerrar la sesión. ${error.message}`);
+    } finally {
+      setLogoutPending(false);
+    }
   };
 
-  return <AppLayout user={user} onLogout={handleLogout} />;
+  return (
+    <AppLayout
+      user={user}
+      onLogout={handleLogout}
+      logoutPending={logoutPending}
+      logoutError={logoutError}
+    />
+  );
+}
+
+function ProfileRoute() {
+  const { user } = useAuth();
+  const { onLogout, logoutPending } = useOutletContext();
+  return <ProfilePage user={user} onLogout={onLogout} logoutPending={logoutPending} />;
 }
 
 function AuthenticatedRoutes() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
-  };
-
+  const { user } = useAuth();
   return (
     <Routes>
       <Route path="/login" element={<LoginRoute />} />
@@ -88,7 +110,7 @@ function AuthenticatedRoutes() {
             <Route path="/grades" element={<GradesPage />} />
           </Route>
 
-          <Route path="/profile" element={<ProfilePage user={user} onLogout={handleLogout} />} />
+          <Route path="/profile" element={<ProfileRoute />} />
         </Route>
       </Route>
 

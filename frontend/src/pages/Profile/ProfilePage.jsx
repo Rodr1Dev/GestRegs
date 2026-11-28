@@ -55,7 +55,7 @@ function getInitials(name = 'US') {
     .join('');
 }
 
-export function ProfilePage({ user, onLogout }) {
+export function ProfilePage({ user, onLogout, logoutPending }) {
   const { refreshSession } = useAuth();
   const { toasts, showToast, dismissToast } = useToast();
   const [checkingSession, setCheckingSession] = useState(false);
@@ -63,6 +63,7 @@ export function ProfilePage({ user, onLogout }) {
   const role = user?.role || 'STUDENT';
   const roleLabel = ROLE_LABELS[role] || role;
   const permissions = PERMISSIONS_BY_ROLE[role] || [];
+  const sessionTimeout = user.sessionTimeoutMinutes;
 
   const handleVerifySession = async () => {
     setCheckingSession(true);
@@ -70,9 +71,9 @@ export function ProfilePage({ user, onLogout }) {
       const current = await refreshSession();
       if (current) {
         showToast(`Sesión verificada en el servidor para ${current.email}.`, 'success');
-      } else {
-        showToast('Tu sesión ha expirado. Inicia sesión nuevamente.', 'error');
       }
+    } catch (error) {
+      showToast(error.message, 'error');
     } finally {
       setCheckingSession(false);
     }
@@ -120,7 +121,12 @@ export function ProfilePage({ user, onLogout }) {
             <RefreshCw size={15} />
             <span>{checkingSession ? 'Verificando...' : 'Verificar sesión'}</span>
           </button>
-          <button type="button" className="btn btn-danger-outline" onClick={onLogout}>
+          <button
+            type="button"
+            className="btn btn-danger-outline"
+            onClick={onLogout}
+            disabled={logoutPending}
+          >
             <LogOut size={15} />
             <span>Cerrar sesión</span>
           </button>
@@ -176,7 +182,9 @@ export function ProfilePage({ user, onLogout }) {
               <div>
                 <div className="profile-detail-label">Expiración por inactividad</div>
                 <div className="profile-detail-value">
-                  30 minutos (ID de usuario #{user?.id ?? '-'})
+                  {sessionTimeout > 0
+                    ? `${sessionTimeout} ${sessionTimeout === 1 ? 'minuto' : 'minutos'}`
+                    : 'Sin límite por inactividad'}
                 </div>
               </div>
             </div>

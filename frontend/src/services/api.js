@@ -2,6 +2,7 @@ const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:808
   /\/$/,
   ''
 );
+export const SESSION_EXPIRED_EVENT = 'sgu:session-expired';
 
 export class ApiError extends Error {
   constructor(message, status, fieldErrors = null) {
@@ -51,6 +52,10 @@ export async function apiRequest(path, options = {}) {
       'No se pudo conectar con el servidor. Verifica que el backend esté en ejecución.',
       0
     );
+  }
+
+  if (response.status === 401 && !path.startsWith('/auth/')) {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   }
 
   if (response.status === 204) {

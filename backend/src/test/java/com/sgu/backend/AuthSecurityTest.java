@@ -1,5 +1,6 @@
 package com.sgu.backend;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -73,9 +74,12 @@ class AuthSecurityTest {
     @Test
     void loginSessionLogoutAndRoleRestrictionsWork() throws Exception {
         LoginRequest adminLogin = new LoginRequest("admin@unmsm.edu.pe", "Admin123!");
+        MockHttpSession previousSession = new MockHttpSession();
+        String previousSessionId = previousSession.getId();
         MvcResult loginResult =
                 mockMvc.perform(
                                 post("/api/auth/login")
+                                        .session(previousSession)
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(objectMapper.writeValueAsString(adminLogin)))
                         .andExpect(status().isOk())
@@ -83,6 +87,7 @@ class AuthSecurityTest {
                         .andReturn();
 
         MockHttpSession adminSession = (MockHttpSession) loginResult.getRequest().getSession(false);
+        assertNotEquals(previousSessionId, adminSession.getId());
 
         mockMvc.perform(get("/api/auth/me").session(adminSession))
                 .andExpect(status().isOk())
@@ -90,6 +95,8 @@ class AuthSecurityTest {
 
         mockMvc.perform(get("/api/students").session(adminSession)).andExpect(status().isOk());
 
+        mockMvc.perform(post("/api/auth/logout").session(adminSession))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/auth/logout").session(adminSession).with(csrf()))
                 .andExpect(status().isNoContent());
 

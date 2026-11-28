@@ -51,7 +51,7 @@ const NAV_ITEMS = [
   },
 ];
 
-export function Sidebar({ userRole = 'ADMIN', isOpen, onClose, onLogout }) {
+export function Sidebar({ userRole = 'ADMIN', isOpen, onClose, onLogout, logoutPending }) {
   const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(userRole));
 
   return (
@@ -113,6 +113,7 @@ export function Sidebar({ userRole = 'ADMIN', isOpen, onClose, onLogout }) {
             className="nav-link"
             style={{ border: 'none', background: 'transparent', width: '100%', cursor: 'pointer' }}
             onClick={onLogout}
+            disabled={logoutPending}
           >
             <LogOut size={18} aria-hidden="true" />
             <span>Cerrar sesión</span>
